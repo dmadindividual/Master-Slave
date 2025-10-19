@@ -1,0 +1,84 @@
+version: '3.8'
+
+services:
+  mysql-master:
+    image: mysql:8.0
+    container_name: mysql-master
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: master_slave
+    ports:
+      - "3309:3306"  # External 3309 -> Internal 3306
+    command:
+      - --server-id=1
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --binlog-do-db=master_slave
+    volumes:
+      - master-data:/var/lib/mysql
+    networks:
+      - replication-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-ppassword"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mysql-slave1:
+    image: mysql:8.0
+    container_name: mysql-slave1
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: master_slave
+    ports:
+      - "3307:3306"
+    command:
+      - --server-id=2
+      - --relay-log=relay-bin
+      - --read-only=1
+    volumes:
+      - slave1-data:/var/lib/mysql
+    networks:
+      - replication-network
+    depends_on:
+      mysql-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-ppassword"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mysql-slave2:
+    image: mysql:8.0
+    container_name: mysql-slave2
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: master_slave
+    ports:
+      - "3308:3306"
+    command:
+      - --server-id=3
+      - --relay-log=relay-bin
+      - --read-only=1
+    volumes:
+      - slave2-data:/var/lib/mysql
+    networks:
+      - replication-network
+    depends_on:
+      mysql-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-ppassword"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  master-data:
+  slave1-data:
+  slave2-data:
+
+networks:
+  replication-network:
+    driver: bridge
